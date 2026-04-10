@@ -1,0 +1,86 @@
+server:
+  port: 2026
+
+spring:
+  application:
+    name: APIGateway
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routesMap:
+
+            # Route for Customer Service
+            CustomerService:
+              uri: lb://CustomerService
+              predicates:
+                - Path=/customers/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    id: CustomerService
+                    fallbackUri: forward:/customerfallback
+                - name: Retry
+                  args:
+                    name: CustomerService
+
+            # Route for Product Service
+            ProductService:
+              uri: lb://ProductService
+              predicates:
+                - Path=/products/**
+                - Method=GET,POST,PUT,DELETE
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    id: ProductService
+                    fallbackUri: forward:/productfallback
+                - name: Retry
+                  args:
+                    name: ProductService
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+eureka:
+  client:
+    fetch-registry: true
+    register-with-eureka: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        failureRateThreshold: 50
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 4
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 3
+
+    instances:
+      EmployeeService:
+        baseConfig: default
+      DepartmentService:
+        baseConfig: default
+
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        waitDuration: 2s
+
+    instances:
+      EmployeeService:
+        baseConfig: default
+      DepartmentService:
+        baseConfig: default
